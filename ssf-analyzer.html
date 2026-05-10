@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSF Vision — Solid State Fermentation Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d1117;
+    --bg2: #161b24;
+    --bg3: #1e2633;
+    --border: rgba(130,200,120,0.15);
+    --border2: rgba(130,200,120,0.3);
+    --green: #4ade80;
+    --green2: #86efac;
+    --green3: #166534;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --text: #e8f5e9;
+    --muted: #6b8a72;
+    --accent: #22c55e;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(74,222,128,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(74,222,128,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* Header */
+  header {
+    padding: 32px 0 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+  .header-inner { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 40px; height: 40px;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(74,222,128,0.06);
+    font-size: 20px;
+  }
+  .logo-text {
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    color: var(--green2);
+  }
+  .logo-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; margin-top: 2px; }
+  .status-pill {
+    font-size: 11px; letter-spacing: 0.1em;
+    padding: 4px 12px;
+    border: 1px solid var(--border2);
+    border-radius: 999px;
+    color: var(--accent);
+    background: rgba(34,197,94,0.08);
+    animation: pulse-pill 3s ease-in-out infinite;
+  }
+  @keyframes pulse-pill { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+  /* Main grid */
+  .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 720px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* Panels */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .panel-head {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+    font-size: 11px; letter-spacing: 0.1em; color: var(--muted);
+  }
+  .panel-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .panel-body { padding: 20px; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border2);
+    border-radius: 10px;
+    min-height: 200px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    background: rgba(74,222,128,0.02);
+  }
+  .upload-zone:hover { border-color: var(--accent); background: rgba(74,222,128,0.05); }
+  .upload-zone.drag-over { border-color: var(--accent); background: rgba(74,222,128,0.08); transform: scale(1.01); }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { font-size: 36px; opacity: 0.5; }
+  .upload-label { font-size: 13px; color: var(--muted); text-align: center; }
+  .upload-label span { color: var(--accent); }
+  .upload-hint { font-size: 11px; color: var(--muted); opacity: 0.6; }
+
+  /* Image preview strip */
+  .preview-strip {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px;
+  }
+  .preview-thumb {
+    width: 70px; height: 70px; border-radius: 8px; object-fit: cover;
+    border: 1px solid var(--border2);
+    cursor: pointer; transition: 0.2s;
+    position: relative;
+  }
+  .preview-thumb:hover { border-color: var(--accent); }
+  .thumb-wrap { position: relative; display: inline-block; }
+  .thumb-remove {
+    position: absolute; top: -6px; right: -6px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--bg); border: 1px solid var(--border2);
+    color: var(--red); font-size: 11px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: 0.15s;
+  }
+  .thumb-remove:hover { background: var(--red); color: white; }
+  .thumb-selected { border: 2px solid var(--accent) !important; }
+
+  /* Form fields */
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+  .field select, .field input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+  .field select:hover, .field input:hover { border-color: var(--border2); }
+  .field select:focus, .field input:focus { outline: none; border-color: var(--accent); }
+
+  .select-wrap { position: relative; }
+  .select-arrow {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); pointer-events: none; font-size: 10px;
+  }
+
+  /* Tags */
+  .tag-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    padding: 4px 12px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border); color: var(--muted); transition: all 0.15s;
+    background: transparent;
+    font-family: 'DM Mono', monospace;
+  }
+  .tag:hover { border-color: var(--border2); color: var(--text); }
+  .tag.active { border-color: var(--accent); color: var(--accent); background: rgba(34,197,94,0.08); }
+
+  /* Analyze button */
+  .analyze-btn {
+    width: 100%; padding: 14px;
+    background: var(--accent);
+    color: #0d1117;
+    border: none; border-radius: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: all 0.2s;
+    letter-spacing: 0.04em;
+    margin-top: 20px;
+    position: relative; overflow: hidden;
+  }
+  .analyze-btn:hover:not(:disabled) { background: var(--green2); transform: translateY(-1px); }
+  .analyze-btn:active:not(:disabled) { transform: translateY(0); }
+  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Loading */
+  .loading-state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 40px 20px; }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-msg { color: var(--muted); font-size: 12px; letter-spacing: 0.06em; }
+  .loading-dots::after { content: ''; animation: dots 1.5s infinite; }
+  @keyframes dots { 0%{content:'.'} 33%{content:'..'} 66%{content:'...'} 100%{content:'.'} }
+
+  /* Results */
+  .results-section { display: none; margin-top: 32px; }
+  .results-section.visible { display: block; }
+
+  .results-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  @media (max-width: 640px) { .results-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .metric-card {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 14px;
+  }
+  .metric-label { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 8px; }
+  .metric-value { font-size: 22px; font-weight: 500; font-family: 'Fraunces', serif; line-height: 1; }
+  .metric-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .metric-bar { height: 3px; background: var(--bg3); border-radius: 999px; margin-top: 10px; overflow: hidden; }
+  .metric-fill { height: 100%; border-radius: 999px; transition: width 1s ease-out; }
+
+  /* Color classes */
+  .c-green { color: var(--green); } .fill-green { background: var(--green); }
+  .c-amber { color: var(--amber); } .fill-amber { background: var(--amber); }
+  .c-red { color: var(--red); } .fill-red { background: var(--red); }
+  .c-blue { color: var(--blue); } .fill-blue { background: var(--blue); }
+
+  /* Analysis narrative */
+  .analysis-panel {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; margin-bottom: 20px;
+  }
+  .analysis-head {
+    padding: 12px 20px; border-bottom: 1px solid var(--border);
+    font-size: 11px; letter-spacing: 0.1em; color: var(--muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .analysis-body { padding: 20px; }
+  .analysis-body p { color: var(--text); line-height: 1.8; font-size: 13px; margin-bottom: 12px; }
+  .analysis-body p:last-child { margin-bottom: 0; }
+  .analysis-body strong { color: var(--green2); font-weight: 500; }
+
+  /* Stage indicator */
+  .stage-track { display: flex; gap: 0; margin: 20px 0; }
+  .stage-item { flex: 1; }
+  .stage-fill { height: 3px; background: var(--bg3); }
+  .stage-fill.done { background: var(--accent); }
+  .stage-fill.active { background: var(--accent); opacity: 0.5; }
+  .stage-label { font-size: 10px; color: var(--muted); margin-top: 6px; letter-spacing: 0.05em; }
+  .stage-label.active { color: var(--accent); }
+
+  /* Observations list */
+  .obs-list { list-style: none; }
+  .obs-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .obs-item:last-child { border-bottom: none; }
+  .obs-icon { font-size: 14px; margin-top: 2px; flex-shrink: 0; }
+  .obs-text { color: var(--text); }
+  .obs-text em { font-style: normal; color: var(--muted); font-size: 12px; display: block; margin-top: 2px; }
+
+  /* Recommendations */
+  .rec-list { list-style: none; }
+  .rec-item {
+    padding: 10px 14px; border-radius: 8px; margin-bottom: 8px;
+    border: 1px solid var(--border);
+    font-size: 13px; color: var(--text); line-height: 1.6;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .rec-num { color: var(--accent); font-size: 12px; flex-shrink: 0; margin-top: 2px; }
+
+  /* Image comparison */
+  .img-display {
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+    max-height: 300px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg3);
+  }
+  .img-display img { width: 100%; height: 100%; object-fit: contain; max-height: 300px; }
+
+  /* Error */
+  .error-box {
+    background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 10px; padding: 16px 20px; color: var(--red); font-size: 13px;
+    line-height: 1.6; display: none;
+  }
+  .error-box.visible { display: block; }
+
+  /* Split layout for results */
+  .results-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 640px) { .results-split { grid-template-columns: 1fr; } }
+
+  hr.divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+  /* Typewriter */
+  .typewriter { display: inline; }
+  
+  /* Timestamp */
+  .timestamp { font-size: 11px; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">🧫</div>
+        <div>
+          <div class="logo-text">SSF Vision</div>
+          <div class="logo-sub">SOLID STATE FERMENTATION ANALYZER</div>
+        </div>
+      </div>
+      <div class="status-pill">● AI-POWERED ANALYSIS</div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- Left: Upload + Config -->
+    <div>
+      <div class="panel">
+        <div class="panel-head"><div class="panel-dot"></div> FLASK IMAGE INPUT</div>
+        <div class="panel-body">
+          <div class="upload-zone" id="uploadZone">
+            <input type="file" id="fileInput" accept="image/*" multiple>
+            <div class="upload-icon">⬆</div>
+            <div class="upload-label"><span>Click to upload</span> or drag & drop</div>
+            <div class="upload-hint">JPG, PNG, WEBP — Multiple images supported</div>
+          </div>
+          <div class="preview-strip" id="previewStrip"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 20px;">
+        <div class="panel-head"><div class="panel-dot"></div> EXPERIMENT PARAMETERS</div>
+        <div class="panel-body">
+
+          <div class="field">
+            <label>FUNGAL / MICROBIAL SPECIES</label>
+            <div class="select-wrap">
+              <select id="species">
+                <option value="">— select species —</option>
+                <optgroup label="Aspergillus">
+                  <option value="Aspergillus niger">Aspergillus niger</option>
+                  <option value="Aspergillus oryzae">Aspergillus oryzae</option>
+                  <option value="Aspergillus flavus">Aspergillus flavus</option>
+                  <option value="Aspergillus terreus">Aspergillus terreus</option>
+                  <option value="Aspergillus fumigatus">Aspergillus fumigatus</option>
+                </optgroup>
+                <optgroup label="Trichoderma">
+                  <option value="Trichoderma reesei">Trichoderma reesei</option>
+                  <option value="Trichoderma viride">Trichoderma viride</option>
+                  <option value="Trichoderma harzianum">Trichoderma harzianum</option>
+                </optgroup>
+                <optgroup label="Rhizopus">
+                  <option value="Rhizopus oryzae">Rhizopus oryzae</option>
+                  <option value="Rhizopus stolonifer">Rhizopus stolonifer</option>
+                  <option value="Rhizopus microsporus">Rhizopus microsporus</option>
+                </optgroup>
+                <optgroup label="Penicillium">
+                  <option value="Penicillium chrysogenum">Penicillium chrysogenum</option>
+                  <option value="Penicillium camemberti">Penicillium camemberti</option>
+                  <option value="Penicillium roqueforti">Penicillium roqueforti</option>
+                </optgroup>
+                <optgroup label="Bacteria">
+                  <option value="Bacillus subtilis">Bacillus subtilis</option>
+                  <option value="Bacillus amyloliquefaciens">Bacillus amyloliquefaciens</option>
+                  <option value="Streptomyces griseus">Streptomyces griseus</option>
+                </optgroup>
+                <optgroup label="Yeast">
+                  <option value="Saccharomyces cerevisiae">Saccharomyces cerevisiae</option>
+                  <option value="Candida utilis">Candida utilis</option>
+                </optgroup>
+                <option value="Other / custom">Other / custom</option>
+              </select>
+              <span class="select-arrow">▼</span>
+            </div>
+          </div>
+
+          <div class="field" id="customSpeciesField" style="display:none;">
+            <label>CUSTOM SPECIES NAME</label>
+            <input type="text" id="customSpecies" placeholder="e.g. Mucor hiemalis">
+          </div>
+
+          <div class="field">
+            <label>SUBSTRATE / CARBON SOURCE</label>
+            <div class="select-wrap">
+              <select id="substrate">
+                <option value="">— select substrate —</option>
+                <optgroup label="Agro-industrial Waste">
+                  <option value="wheat bran">Wheat bran</option>
+                  <option value="rice bran">Rice bran</option>
+                  <option value="rice husk">Rice husk</option>
+                  <option value="sugarcane bagasse">Sugarcane bagasse</option>
+                  <option value="coconut coir pith">Coconut coir pith</option>
+                  <option value="corn cobs">Corn cobs</option>
+                  <option value="soybean meal">Soybean meal</option>
+                  <option value="groundnut cake">Groundnut cake</option>
+                  <option value="cassava peel">Cassava peel</option>
+                  <option value="banana peel">Banana peel</option>
+                  <option value="orange peel">Orange peel</option>
+                </optgroup>
+                <optgroup label="Lignocellulosic">
+                  <option value="sawdust">Sawdust</option>
+                  <option value="paddy straw">Paddy straw</option>
+                  <option value="wheat straw">Wheat straw</option>
+                  <option value="corn stover">Corn stover</option>
+                </optgroup>
+                <optgroup label="Mixed / Synthetic">
+                  <option value="PDA (Potato Dextrose Agar)">PDA (Potato Dextrose Agar)</option>
+                  <option value="mixed substrate">Mixed substrate</option>
+                  <option value="custom substrate blend">Custom substrate blend</option>
+                </optgroup>
+                <option value="Other / custom">Other / custom</option>
+              </select>
+              <span class="select-arrow">▼</span>
+            </div>
+          </div>
+
+          <div class="field" id="customSubstrateField" style="display:none;">
+            <label>CUSTOM SUBSTRATE</label>
+            <input type="text" id="customSubstrate" placeholder="e.g. sugarcane press mud">
+          </div>
+
+          <div class="field">
+            <label>INCUBATION TIME</label>
+            <div style="display:flex; gap:8px;">
+              <input type="number" id="incubDays" placeholder="Days" min="0" style="width:50%">
+              <input type="number" id="incubHours" placeholder="Hours" min="0" max="23" style="width:50%">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>MOISTURE LEVEL</label>
+            <div class="tag-group" id="moistureTags">
+              <button class="tag" data-val="low (40-50%)">Low 40–50%</button>
+              <button class="tag active" data-val="medium (55-65%)">Medium 55–65%</button>
+              <button class="tag" data-val="high (70-80%)">High 70–80%</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>TEMPERATURE RANGE</label>
+            <div class="tag-group" id="tempTags">
+              <button class="tag" data-val="psychrophilic (15-20°C)">15–20°C</button>
+              <button class="tag active" data-val="mesophilic (25-30°C)">25–30°C</button>
+              <button class="tag" data-val="thermophilic (45-55°C)">45–55°C</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>ANALYSIS FOCUS</label>
+            <div class="tag-group" id="focusTags">
+              <button class="tag active" data-val="growth coverage">Growth Coverage</button>
+              <button class="tag active" data-val="sporulation">Sporulation</button>
+              <button class="tag active" data-val="contamination">Contamination</button>
+              <button class="tag" data-val="enzyme production">Enzyme Production</button>
+              <button class="tag" data-val="color change">Color Change</button>
+            </div>
+          </div>
+
+          <div class="error-box" id="errorBox"></div>
+
+          <button class="analyze-btn" id="analyzeBtn" disabled>
+            ⚗ ANALYZE FERMENTATION
+          </button>
+          <div class="timestamp" id="lastAnalysis"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Results -->
+    <div>
+      <div class="panel" id="resultPanel">
+        <div class="panel-head"><div class="panel-dot"></div> VISUAL ANALYSIS OUTPUT</div>
+        <div class="panel-body">
+
+          <!-- Empty state -->
+          <div id="emptyState" style="text-align:center; padding: 60px 20px; color: var(--muted);">
+            <div style="font-size:48px; margin-bottom:16px; opacity:0.3;">🔬</div>
+            <div style="font-size:13px; line-height:1.8;">Upload flask images and configure<br>parameters to begin analysis</div>
+          </div>
+
+          <!-- Loading state -->
+          <div id="loadingState" class="loading-state" style="display:none;">
+            <div class="spinner"></div>
+            <div class="loading-msg loading-dots" id="loadingMsg">ANALYZING MYCELIAL GROWTH</div>
+          </div>
+
+          <!-- Results -->
+          <div id="resultsContent" style="display:none;">
+            <!-- will be populated dynamically -->
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+const uploadZone = document.getElementById('uploadZone');
+const previewStrip = document.getElementById('previewStrip');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const speciesSelect = document.getElementById('species');
+const substrateSelect = document.getElementById('substrate');
+const errorBox = document.getElementById('errorBox');
+const emptyState = document.getElementById('emptyState');
+const loadingState = document.getElementById('loadingState');
+const resultsContent = document.getElementById('resultsContent');
+const loadingMsg = document.getElementById('loadingMsg');
+
+let uploadedFiles = [];
+let selectedFileIndex = 0;
+
+// Tag selection logic
+document.querySelectorAll('.tag-group').forEach(group => {
+  const isMulti = group.id === 'focusTags';
+  group.querySelectorAll('.tag').forEach(tag => {
+    tag.addEventListener('click', () => {
+      if (isMulti) {
+        tag.classList.toggle('active');
+      } else {
+        group.querySelectorAll('.tag').forEach(t => t.classList.remove('active'));
+        tag.classList.add('active');
+      }
+    });
+  });
+});
+
+// Custom species/substrate
+speciesSelect.addEventListener('change', () => {
+  document.getElementById('customSpeciesField').style.display =
+    speciesSelect.value === 'Other / custom' ? 'block' : 'none';
+});
+substrateSelect.addEventListener('change', () => {
+  document.getElementById('customSubstrateField').style.display =
+    substrateSelect.value === 'Other / custom' ? 'block' : 'none';
+});
+
+// Drag & drop
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  handleFiles(Array.from(e.dataTransfer.files));
+});
+fileInput.addEventListener('change', () => handleFiles(Array.from(fileInput.files)));
+
+function handleFiles(files) {
+  const imageFiles = files.filter(f => f.type.startsWith('image/'));
+  imageFiles.forEach(f => {
+    if (!uploadedFiles.find(x => x.name === f.name && x.size === f.size)) {
+      uploadedFiles.push(f);
+    }
+  });
+  renderPreviews();
+  updateAnalyzeBtn();
+}
+
+function renderPreviews() {
+  previewStrip.innerHTML = '';
+  uploadedFiles.forEach((file, i) => {
+    const url = URL.createObjectURL(file);
+    const wrap = document.createElement('div');
+    wrap.className = 'thumb-wrap';
+    const img = document.createElement('img');
+    img.src = url;
+    img.className = 'preview-thumb' + (i === selectedFileIndex ? ' thumb-selected' : '');
+    img.title = file.name;
+    img.addEventListener('click', () => { selectedFileIndex = i; renderPreviews(); });
+    const rm = document.createElement('button');
+    rm.className = 'thumb-remove';
+    rm.textContent = '×';
+    rm.title = 'Remove';
+    rm.addEventListener('click', e => { e.stopPropagation(); uploadedFiles.splice(i, 1); if (selectedFileIndex >= uploadedFiles.length) selectedFileIndex = 0; renderPreviews(); updateAnalyzeBtn(); });
+    wrap.appendChild(img);
+    wrap.appendChild(rm);
+    previewStrip.appendChild(wrap);
+  });
+}
+
+function updateAnalyzeBtn() {
+  analyzeBtn.disabled = uploadedFiles.length === 0;
+}
+
+function getSelectedTags(groupId) {
+  return Array.from(document.querySelectorAll(`#${groupId} .tag.active`)).map(t => t.dataset.val);
+}
+
+function getSpecies() {
+  return speciesSelect.value === 'Other / custom'
+    ? document.getElementById('customSpecies').value || 'Unknown species'
+    : speciesSelect.value || 'Unspecified species';
+}
+
+function getSubstrate() {
+  return substrateSelect.value === 'Other / custom'
+    ? document.getElementById('customSubstrate').value || 'Unknown substrate'
+    : substrateSelect.value || 'Unspecified substrate';
+}
+
+function getIncubation() {
+  const d = parseInt(document.getElementById('incubDays').value) || 0;
+  const h = parseInt(document.getElementById('incubHours').value) || 0;
+  if (!d && !h) return 'not specified';
+  let parts = [];
+  if (d) parts.push(d + ' day' + (d > 1 ? 's' : ''));
+  if (h) parts.push(h + ' hour' + (h > 1 ? 's' : ''));
+  return parts.join(' ');
+}
+
+function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = () => rej(new Error('File read failed'));
+    r.readAsDataURL(file);
+  });
+}
+
+const loadingMessages = [
+  'ANALYZING MYCELIAL COVERAGE',
+  'DETECTING SPORULATION ZONES',
+  'QUANTIFYING BIOMASS DENSITY',
+  'CROSS-REFERENCING SPECIES TRAITS',
+  'EVALUATING SUBSTRATE UTILIZATION',
+  'COMPILING GROWTH REPORT'
+];
+let loadingInterval;
+
+function startLoadingAnimation() {
+  let i = 0;
+  loadingMsg.textContent = loadingMessages[0];
+  loadingInterval = setInterval(() => {
+    i = (i + 1) % loadingMessages.length;
+    loadingMsg.textContent = loadingMessages[i];
+  }, 1800);
+}
+
+function stopLoadingAnimation() {
+  clearInterval(loadingInterval);
+}
+
+analyzeBtn.addEventListener('click', async () => {
+  if (!uploadedFiles.length) return;
+
+  errorBox.classList.remove('visible');
+  emptyState.style.display = 'none';
+  loadingState.style.display = 'flex';
+  resultsContent.style.display = 'none';
+  analyzeBtn.disabled = true;
+  startLoadingAnimation();
+
+  const species = getSpecies();
+  const substrate = getSubstrate();
+  const incubation = getIncubation();
+  const moisture = getSelectedTags('moistureTags')[0] || 'medium';
+  const temperature = getSelectedTags('tempTags')[0] || 'mesophilic';
+  const focusAreas = getSelectedTags('focusTags');
+
+  try {
+    const file = uploadedFiles[selectedFileIndex];
+    const b64 = await fileToBase64(file);
+    const ext = file.type;
+
+    const systemPrompt = `You are an expert SSF (Solid State Fermentation) microbiologist and image analyst. Analyze the provided conical flask SSF experiment image and return a detailed JSON report. Return ONLY valid JSON, no markdown, no preamble.
+
+The JSON must have this exact structure:
+{
+  "growthCoverage": <number 0-100, estimated % of substrate surface covered by microbial growth>,
+  "growthStage": <"lag" | "exponential" | "stationary" | "decline">,
+  "growthStageIndex": <0-3 for lag/exp/stationary/decline>,
+  "sporulationLevel": <"none" | "low" | "moderate" | "high">,
+  "sporulationPct": <number 0-100>,
+  "contaminationRisk": <"none" | "low" | "moderate" | "high">,
+  "contaminationPct": <number 0-100>,
+  "biomassDensity": <"sparse" | "moderate" | "dense" | "very dense">,
+  "moistureAppearance": <"dry" | "adequate" | "excess" | "waterlogged">,
+  "colorObserved": <string describing dominant color of growth>,
+  "uniformity": <number 0-100, how uniform the growth distribution is>,
+  "observations": [
+    { "type": "positive" | "negative" | "neutral", "text": "<specific observation>", "detail": "<scientific explanation>" }
+  ],
+  "recommendations": ["<actionable recommendation>"],
+  "overallScore": <number 0-100, overall fermentation health score>,
+  "narrativeSummary": "<2-3 paragraphs of scientific analysis>",
+  "enzymeProductionEstimate": "<low | moderate | high | very high> based on visible indicators",
+  "expectedProducts": ["<list of expected metabolites or enzymes for this species/substrate combo>"],
+  "optimizationTips": ["<specific optimization suggestions>"]
+}`;
+
+    const userContent = [
+      {
+        type: 'image',
+        source: { type: 'base64', media_type: ext, data: b64 }
+      },
+      {
+        type: 'text',
+        text: `Analyze this SSF conical flask image with the following experimental parameters:
+- Species: ${species}
+- Substrate: ${substrate}
+- Incubation time: ${incubation}
+- Moisture level: ${moisture}
+- Temperature: ${temperature}
+- Analysis focus: ${focusAreas.join(', ')}
+
+Provide a complete scientific analysis considering the known characteristics of ${species} growing on ${substrate}. Pay special attention to: ${focusAreas.join(', ')}.`
+      }
+    ];
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userContent }]
+      })
+    });
+
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    const data = await response.json();
+    const rawText = data.content.map(c => c.text || '').join('');
+    const clean = rawText.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+
+    stopLoadingAnimation();
+    loadingState.style.display = 'none';
+    renderResults(result, file, species, substrate, incubation);
+    resultsContent.style.display = 'block';
+    document.getElementById('lastAnalysis').textContent =
+      'Last analyzed: ' + new Date().toLocaleTimeString();
+
+  } catch (err) {
+    stopLoadingAnimation();
+    loadingState.style.display = 'none';
+    emptyState.style.display = 'block';
+    errorBox.textContent = '⚠ Analysis failed: ' + err.message + '. Check your image and parameters.';
+    errorBox.classList.add('visible');
+    console.error(err);
+  }
+
+  analyzeBtn.disabled = false;
+});
+
+function scoreColor(v) {
+  if (v >= 70) return 'c-green fill-green';
+  if (v >= 40) return 'c-amber fill-amber';
+  return 'c-red fill-red';
+}
+
+function stageLabel(s) {
+  const map = { lag: 'Lag Phase', exponential: 'Exponential Growth', stationary: 'Stationary Phase', decline: 'Decline Phase' };
+  return map[s] || s;
+}
+
+function renderResults(r, file, species, substrate, incubation) {
+  const imgUrl = URL.createObjectURL(file);
+  const sc = scoreColor(r.overallScore);
+  const scClass = sc.split(' ')[0];
+
+  const stages = ['Lag Phase', 'Exponential Growth', 'Stationary Phase', 'Decline Phase'];
+  const stageIdx = r.growthStageIndex ?? ['lag','exponential','stationary','decline'].indexOf(r.growthStage);
+
+  const stageTrack = stages.map((s, i) => `
+    <div class="stage-item">
+      <div class="stage-fill ${i < stageIdx ? 'done' : i === stageIdx ? 'active' : ''}"></div>
+      <div class="stage-label ${i === stageIdx ? 'active' : ''}">${s}</div>
+    </div>
+  `).join('');
+
+  const obsHTML = (r.observations || []).map(o => `
+    <li class="obs-item">
+      <span class="obs-icon">${o.type === 'positive' ? '✓' : o.type === 'negative' ? '⚠' : '○'}</span>
+      <div class="obs-text">${o.text}<em>${o.detail || ''}</em></div>
+    </li>
+  `).join('');
+
+  const recHTML = (r.recommendations || []).map((rec, i) => `
+    <li class="rec-item">
+      <span class="rec-num">${String(i+1).padStart(2,'0')}</span>
+      <span>${rec}</span>
+    </li>
+  `).join('');
+
+  const prodHTML = (r.expectedProducts || []).map(p =>
+    `<span class="tag active" style="cursor:default; font-size:11px;">${p}</span>`
+  ).join('');
+
+  const optHTML = (r.optimizationTips || []).map((t, i) => `
+    <li class="rec-item">
+      <span class="rec-num">⟶</span>
+      <span>${t}</span>
+    </li>
+  `).join('');
+
+  resultsContent.innerHTML = `
+    <div class="img-display">
+      <img src="${imgUrl}" alt="SSF flask image">
+    </div>
+
+    <!-- Metrics row -->
+    <div class="results-grid">
+      <div class="metric-card">
+        <div class="metric-label">OVERALL SCORE</div>
+        <div class="metric-value ${scClass}">${r.overallScore}<span style="font-size:14px">%</span></div>
+        <div class="metric-bar"><div class="metric-fill ${sc.split(' ')[1]}" style="width:${r.overallScore}%"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">GROWTH COVERAGE</div>
+        <div class="metric-value c-green">${r.growthCoverage}<span style="font-size:14px">%</span></div>
+        <div class="metric-bar"><div class="metric-fill fill-green" style="width:${r.growthCoverage}%"></div></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">SPORULATION</div>
+        <div class="metric-value c-blue">${r.sporulationPct ?? 0}<span style="font-size:14px">%</span></div>
+        <div class="metric-sub">${r.sporulationLevel}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">CONTAMINATION RISK</div>
+        <div class="metric-value ${r.contaminationPct > 20 ? 'c-red' : r.contaminationPct > 5 ? 'c-amber' : 'c-green'}">${r.contaminationPct}<span style="font-size:14px">%</span></div>
+        <div class="metric-sub">${r.contaminationRisk}</div>
+      </div>
+    </div>
+
+    <!-- Growth stage track -->
+    <div style="margin-bottom:8px; font-size:11px; letter-spacing:0.08em; color:var(--muted);">GROWTH STAGE PROGRESSION</div>
+    <div class="stage-track">${stageTrack}</div>
+
+    <hr class="divider">
+
+    <!-- Summary + parameters -->
+    <div class="analysis-panel">
+      <div class="analysis-head">🔬 SCIENTIFIC NARRATIVE</div>
+      <div class="analysis-body">
+        ${(r.narrativeSummary || '').split('\n').filter(Boolean).map(p => `<p>${p}</p>`).join('')}
+      </div>
+    </div>
+
+    <!-- Additional metrics row -->
+    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin-bottom:20px;">
+      <div class="metric-card">
+        <div class="metric-label">BIOMASS DENSITY</div>
+        <div class="metric-value" style="font-size:14px; margin-top:4px;">${r.biomassDensity}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">MOISTURE STATUS</div>
+        <div class="metric-value" style="font-size:14px; margin-top:4px;">${r.moistureAppearance}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">ENZYME YIELD EST.</div>
+        <div class="metric-value" style="font-size:14px; margin-top:4px;">${r.enzymeProductionEstimate}</div>
+      </div>
+    </div>
+
+    <div class="results-split">
+      <!-- Observations -->
+      <div>
+        <div class="analysis-panel">
+          <div class="analysis-head">📋 OBSERVATIONS</div>
+          <div class="analysis-body" style="padding: 8px 16px;">
+            <ul class="obs-list">${obsHTML}</ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recommendations -->
+      <div>
+        <div class="analysis-panel">
+          <div class="analysis-head">💡 RECOMMENDATIONS</div>
+          <div class="analysis-body" style="padding: 8px 16px;">
+            <ul class="rec-list">${recHTML}</ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Expected products -->
+    ${r.expectedProducts?.length ? `
+    <div class="analysis-panel" style="margin-top:16px;">
+      <div class="analysis-head">⚗ EXPECTED METABOLITES & ENZYMES — ${species} on ${substrate}</div>
+      <div class="analysis-body">
+        <div class="tag-group">${prodHTML}</div>
+      </div>
+    </div>` : ''}
+
+    <!-- Optimization -->
+    ${r.optimizationTips?.length ? `
+    <div class="analysis-panel" style="margin-top:16px;">
+      <div class="analysis-head">🔧 OPTIMIZATION STRATEGIES</div>
+      <div class="analysis-body" style="padding: 8px 16px;">
+        <ul class="rec-list">${optHTML}</ul>
+      </div>
+    </div>` : ''}
+
+    <!-- Visual indicators -->
+    <div class="analysis-panel" style="margin-top:16px;">
+      <div class="analysis-head">🎨 VISUAL INDICATORS</div>
+      <div class="analysis-body">
+        <div style="display:flex; gap:16px; flex-wrap:wrap;">
+          <div><span style="color:var(--muted); font-size:12px;">COLOR OBSERVED</span><br><strong>${r.colorObserved}</strong></div>
+          <div><span style="color:var(--muted); font-size:12px;">UNIFORMITY</span><br><strong>${r.uniformity}%</strong></div>
+          <div><span style="color:var(--muted); font-size:12px;">INCUBATION</span><br><strong>${incubation}</strong></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Animate bars
+  setTimeout(() => {
+    document.querySelectorAll('.metric-fill').forEach(el => {
+      const w = el.style.width;
+      el.style.width = '0';
+      setTimeout(() => { el.style.width = w; }, 50);
+    });
+  }, 100);
+}
+</script>
+</body>
+</html>
